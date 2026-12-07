@@ -14,6 +14,7 @@ Vulnerabilities (each maps to a scanner check and a SIEM detection):
 All requests are written in Apache combined format to logs/lab_access.log -> the SIEM tails it.
 """
 import os
+import secrets
 import sqlite3
 import subprocess
 from datetime import datetime, timezone
@@ -25,13 +26,23 @@ ROOT = Path(__file__).resolve().parent
 LOG = Path(os.environ.get("LAB_LOG", ROOT.parent.parent / "logs" / "lab_access.log"))
 LOG.parent.mkdir(parents=True, exist_ok=True)
 app = Flask(__name__)
+# No credentials are stored in this repository. Every start generates random throwaway values,
+# so the "leaked secrets" the scanner finds are unique per run and protect nothing.
+ADMIN_PW, ALICE_PW = secrets.token_urlsafe(12), secrets.token_urlsafe(12)
+FAKE_ENV = (
+    "# LAB DECOY - randomly generated at startup, not a real credential\n"
+    "APP_ENV=lab\n"
+    f"DB_PASSWORD=lab-decoy-{secrets.token_hex(8)}\n"
+    f"API_TOKEN=lab-decoy-{secrets.token_hex(16)}\n"
+)
+SESSION_ID = secrets.token_hex(16)
 DB = sqlite3.connect(":memory:", check_same_thread=False)
 DB.executescript("""
 CREATE TABLE products(id INTEGER PRIMARY KEY, name TEXT, price REAL);
 INSERT INTO products VALUES (1,'Firewall appliance',1999),(2,'EDR licence',49),(3,'Pentest voucher',4999);
 CREATE TABLE users(id INTEGER PRIMARY KEY, username TEXT, password TEXT);
-INSERT INTO users VALUES (1,'admin','S3cr3t!'),(2,'alice','alice123');
 """)
+DB.executemany("INSERT INTO users VALUES (?,?,?)", [(1, "admin", ADMIN_PW), (2, "alice", ALICE_PW)])
 FILES = ROOT / "files"
 FILES.mkdir(exist_ok=True)
 (FILES / "welcome.txt").write_text("Welcome to ACME Corp intranet.\n")
@@ -63,7 +74,7 @@ def after(resp):
 @app.route("/")
 def index():
     r = make_response(PAGE.format(body=""))
-    r.set_cookie("session", "c2Vzc2lvbi1kZW1v")  # VULN: no HttpOnly/Secure/SameSite
+    r.set_cookie("session", SESSION_ID)  # VULN: no HttpOnly/Secure/SameSite
     return r
 
 
@@ -117,7 +128,7 @@ def login():
 
 @app.route("/.env")
 def env():
-    return Response("APP_ENV=production\nDB_PASSWORD=Sup3rS3cret\nAWS_SECRET_ACCESS_KEY=FAKEKEYFORLAB\n", mimetype="text/plain")
+    return Response(FAKE_ENV, mimetype="text/plain")
 
 
 @app.route("/.git/HEAD")
