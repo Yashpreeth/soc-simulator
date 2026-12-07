@@ -1,0 +1,10 @@
+# Fires on events tagged by the threat-intel enricher at ingest time
+- id: TI-001
+  title: "Threat-intel IOC match: {ioc_value}"
+  description: "Event matched indicator {ioc_value} ({ioc_type}) - {ioc_desc}"
+  severity: high
+  mitre: [T1071]
+  tags: [threat-intel]
+  group_by: ioc_value
+  cooldown: 900
+  match: {ioc_match: true}

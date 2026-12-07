@@ -1,0 +1,6 @@
+fastapi>=0.110
+uvicorn>=0.29
+PyYAML>=6.0
+requests>=2.31
+flask>=3.0        # only for the vulnerable lab app
+pytest>=8.0

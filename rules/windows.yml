@@ -1,0 +1,105 @@
+# Windows Security / Sysmon detections (JSON events with EventID)
+- id: WIN-001
+  title: "Windows logon brute force against {host}"
+  description: "{observed} failed logons (4625) from {src_ip} in {window_s}s."
+  severity: high
+  mitre: [T1110]
+  tags: [credential-access]
+  match: {event_id: 4625}
+  aggregate: {group_by: [src_ip, host], threshold: 8, window: 120, cooldown: 300}
+
+- id: WIN-002
+  title: "Encoded PowerShell on {host}"
+  description: "PowerShell launched with an encoded / hidden / download cradle: {command_line}"
+  severity: high
+  mitre: [T1059.001, T1027]
+  tags: [execution, defense-evasion]
+  group_by: host
+  match:
+    event_type: process_start
+    command_line|re: ["(?i)powershell.*\\s-e(nc|ncodedcommand)?\\s+[A-Za-z0-9+/=]{20,}", "(?i)powershell.*-w(indowstyle)?\\s+hidden", "(?i)(iex|invoke-expression).*(downloadstring|net\\.webclient|iwr)"]
+
+- id: WIN-003
+  title: "Credential dumping on {host}"
+  description: "LSASS access or credential-dumping tooling: {command_line}{target_process}"
+  severity: critical
+  mitre: [T1003.001]
+  tags: [credential-access]
+  group_by: host
+  match:
+    any:
+      - {command_line|re: ["(?i)mimikatz", "(?i)sekurlsa::", "(?i)procdump.*lsass", "(?i)comsvcs\\.dll.*minidump", "(?i)reg\\s+save\\s+hklm\\\\(sam|security|system)"]}
+      - {event_type: process_access, target_process|endswith: "lsass.exe"}
+
+- id: WIN-004
+  title: "User {user} added to privileged group on {host}"
+  description: "Account added to {group}. Classic persistence / privilege escalation step."
+  severity: high
+  mitre: [T1098]
+  tags: [persistence, privilege-escalation]
+  group_by: [host, user]
+  match: {event_id: [4732, 4728], group|re: "(?i)admin|domain admins|enterprise admins|remote desktop"}
+
+- id: WIN-005
+  title: "Security log cleared on {host}"
+  description: "Event 1102 - the audit log was cleared. Almost always malicious outside maintenance windows."
+  severity: critical
+  mitre: [T1070.001]
+  tags: [defense-evasion]
+  group_by: host
+  match: {event_id: 1102}
+
+- id: WIN-006
+  title: "New Windows account {user} on {host}"
+  description: "Event 4720 - user account created."
+  severity: medium
+  mitre: [T1136.001]
+  tags: [persistence]
+  group_by: [host, user]
+  match: {event_id: 4720}
+
+- id: WIN-007
+  title: "Suspicious service / scheduled task on {host}"
+  description: "Persistence via service install (7045) or scheduled task (4698): {command_line}{task_name}"
+  severity: high
+  mitre: [T1543.003, T1053.005]
+  tags: [persistence]
+  group_by: host
+  match:
+    event_id: [7045, 4698]
+    any:
+      - {command_line|re: "(?i)(powershell|cmd\\.exe /c|\\\\temp\\\\|\\\\appdata\\\\|rundll32|regsvr32|mshta)"}
+      - {task_name|re: "(?i)(update|updater|sync)$"}
+
+- id: WIN-008
+  title: "LOLBin abuse on {host}"
+  description: "Living-off-the-land binary used for download/execution: {command_line}"
+  severity: high
+  mitre: [T1218, T1105]
+  tags: [defense-evasion]
+  group_by: host
+  match:
+    event_type: process_start
+    command_line|re: ["(?i)certutil.*-urlcache", "(?i)bitsadmin.*/transfer", "(?i)mshta\\s+https?://", "(?i)regsvr32.*/i:https?://", "(?i)rundll32.*javascript:"]
+
+- id: WIN-009
+  title: "Lateral movement tooling on {host}"
+  description: "Remote execution utility observed: {command_line}"
+  severity: high
+  mitre: [T1021.002, T1569.002, T1047]
+  tags: [lateral-movement]
+  group_by: host
+  match:
+    event_type: process_start
+    command_line|re: ["(?i)psexec", "(?i)wmic\\s+/node:", "(?i)invoke-command\\s+-computername", "(?i)winrs\\s+-r:"]
+
+- id: WIN-010
+  title: "Discovery burst on {host}"
+  description: "{observed} recon commands in {window_s}s by the same host - hands-on-keyboard enumeration."
+  severity: medium
+  mitre: [T1087, T1082, T1016]
+  tags: [discovery]
+  match:
+    event_type: process_start
+    command_line|re: "(?i)^(cmd(\\.exe)?\\s+/c\\s+)?(whoami|net\\s+(user|group|localgroup)|ipconfig|systeminfo|nltest|quser|arp\\s+-a|tasklist)"
+  aggregate: {group_by: host, threshold: 4, window: 120, cooldown: 600}

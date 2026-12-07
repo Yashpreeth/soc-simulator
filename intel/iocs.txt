@@ -1,0 +1,9 @@
+# type,value,description,confidence
+# Sample indicators use RFC 5737 documentation ranges / reserved names so they are safe.
+# Replace or extend with your own feeds (MISP export, OTX, abuse.ch, etc.) - same format.
+ip,203.0.113.66,Known SSH brute-force botnet node,90
+ip,198.51.100.23,Cobalt Strike team server (sample),95
+cidr,192.0.2.0/28,Bulletproof hosting range (sample),70
+domain,evil-c2.example,Malware C2 domain (sample),95
+domain,update-microsoft-cdn.example,Typosquat phishing infra (sample),85
+hash,44d88612fea8a8f36de82e1278abb02f,EICAR test file MD5,100

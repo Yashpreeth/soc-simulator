@@ -1,0 +1,40 @@
+# Full lab: SOC platform + intentionally vulnerable targets on an isolated network.
+# Ports are published on 127.0.0.1 only. The vulnerable services are NOT published at all.
+services:
+  soc:
+    build: .
+    container_name: socsim
+    ports: ["127.0.0.1:8000:8000", "127.0.0.1:5514:5514/udp"]
+    volumes:
+      - ./data:/app/data
+      - ./config:/app/config
+      - ./rules:/app/rules
+      - ./playbooks:/app/playbooks
+      - ./intel:/app/intel
+      - labslogs:/app/logs
+    environment:
+      - SOCSIM_SCOPE=172.28.0.0/16,127.0.0.1/32
+    networks: {lab: {ipv4_address: 172.28.0.2}}
+
+  lab-web:                       # vulnerable Flask app -> its access log feeds the SIEM
+    build: .
+    container_name: lab-web
+    command: ["python", "lab/vulnapp/app.py"]
+    environment: [LAB_HOST=0.0.0.0, LAB_PORT=5001, LAB_LOG=/app/logs/lab_access.log]
+    volumes: [labslogs:/app/logs]
+    networks: {lab: {ipv4_address: 172.28.0.10}}
+
+  lab-redis:                     # unauthenticated Redis (classic critical finding)
+    image: redis:7-alpine
+    container_name: lab-redis
+    command: ["redis-server", "--protected-mode", "no"]
+    networks: {lab: {ipv4_address: 172.28.0.11}}
+
+volumes:
+  labslogs:
+
+networks:
+  lab:
+    internal: false
+    ipam:
+      config: [{subnet: 172.28.0.0/16}]

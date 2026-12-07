@@ -1,0 +1,65 @@
+# SOAR playbooks. Triggers: rule_ids, rule_prefix, min_severity, mitre.
+# Step conditions (if): verdict_in, severity_at_least, external_ip.
+- id: PB-TRIAGE
+  name: Universal triage
+  description: Enrich every alert, attach related context, notify on high+.
+  trigger: {min_severity: low}
+  steps:
+    - action: enrich_ip
+    - action: collect_context
+    - action: escalate
+      with: {to: critical}
+      if: {verdict_in: [malicious]}
+    - action: notify
+      if: {severity_at_least: high}
+
+- id: PB-BRUTE-FORCE
+  name: Brute force containment
+  trigger: {rule_ids: [LNX-001, LNX-002, WIN-001, WEB-007]}
+  steps:
+    - action: set_status
+      with: {status: investigating}
+    - action: block_ip
+      with: {duration: 3600}
+      if: {external_ip: true}
+
+- id: PB-ACCOUNT-COMPROMISE
+  name: Account compromise response
+  trigger: {rule_ids: [COR-001, COR-004]}
+  steps:
+    - action: block_ip
+      with: {duration: 86400}
+    - action: disable_user
+    - action: create_case
+      with: {assignee: soc-tier2}
+    - action: set_status
+      with: {status: contained}
+
+- id: PB-WEB-ATTACK
+  name: Web exploitation response
+  trigger: {rule_prefix: [WEB-], min_severity: high}
+  steps:
+    - action: block_ip
+      with: {duration: 7200}
+      if: {external_ip: true}
+    - action: create_case
+
+- id: PB-HOST-COMPROMISE
+  name: Endpoint compromise - isolate
+  trigger: {rule_ids: [WIN-003, WIN-005, LNX-004, COR-003]}
+  steps:
+    - action: isolate_host
+    - action: create_case
+      with: {assignee: incident-response}
+    - action: set_status
+      with: {status: contained}
+
+- id: PB-TARGETED-ATTACK
+  name: Recon-to-exploit incident
+  trigger: {rule_ids: [COR-002]}
+  steps:
+    - action: block_ip
+      with: {duration: 86400}
+      if: {external_ip: true}
+    - action: create_case
+      with: {assignee: incident-response}

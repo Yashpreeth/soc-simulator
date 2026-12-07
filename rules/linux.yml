@@ -1,0 +1,107 @@
+# Linux host detections (sshd / sudo / shell / auditd)
+- id: LNX-001
+  title: "SSH brute force from {src_ip}"
+  description: "{observed} failed SSH logins from {src_ip} in {window_s}s. Classic password guessing / credential stuffing."
+  severity: high
+  mitre: [T1110.001]
+  tags: [credential-access, ssh]
+  match: {event_type: [auth_failure, auth_invalid_user], service: sshd}
+  aggregate: {group_by: src_ip, threshold: 5, window: 60, cooldown: 300}
+
+- id: LNX-002
+  title: "SSH password spraying from {src_ip}"
+  description: "{src_ip} tried {observed} distinct usernames. Spraying = few passwords against many accounts to dodge lockouts."
+  severity: high
+  mitre: [T1110.003]
+  tags: [credential-access, ssh]
+  match: {event_type: [auth_failure, auth_invalid_user], service: sshd}
+  aggregate: {group_by: src_ip, distinct: user, threshold: 5, window: 300, cooldown: 600}
+
+- id: LNX-003
+  title: "Root login over SSH from {src_ip}"
+  description: "Direct root authentication. PermitRootLogin should be 'no'; admins should log in as themselves and use sudo."
+  severity: medium
+  mitre: [T1078.003]
+  tags: [initial-access, ssh]
+  match: {event_type: auth_success, service: sshd, user: root}
+
+- id: LNX-004
+  title: "Reverse shell command on {host}"
+  description: "A command line matching a reverse-shell pattern: {command_line}"
+  severity: critical
+  mitre: [T1059.004]
+  tags: [execution, command-and-control]
+  group_by: host
+  match:
+    command_line|re:
+      - "bash\\s+-i\\s+>&\\s*/dev/tcp/"
+      - "/dev/tcp/\\d+\\.\\d+\\.\\d+\\.\\d+/\\d+"
+      - "nc(at)?\\s+(-\\w+\\s+)*-e\\s+/bin/(ba)?sh"
+      - "socat\\s+.*exec:"
+      - "python[23]?\\s+-c\\s+.*socket.*subprocess"
+      - "mkfifo\\s+/tmp/\\w+.*\\|\\s*/bin/sh"
+
+- id: LNX-005
+  title: "Suspicious sudo command by {user}"
+  description: "sudo used to run a sensitive command: {command_line}"
+  severity: high
+  mitre: [T1548.003, T1003.008]
+  tags: [privilege-escalation]
+  group_by: user
+  match:
+    event_type: privilege_use
+    outcome: success
+    command_line|re:
+      - "/etc/shadow"
+      - "(^|/)(bash|sh|zsh)(\\s|$)"
+      - "chmod\\s+[0-7]*[4-7][0-7]{3}\\s|chmod\\s+u\\+s"
+      - "visudo|/etc/sudoers"
+      - "useradd|usermod\\s+-aG\\s+(sudo|wheel)"
+
+- id: LNX-006
+  title: "Repeated sudo failures by {user}"
+  description: "Multiple failed sudo attempts - possible privilege escalation attempt with a compromised low-priv account."
+  severity: medium
+  mitre: [T1548.003]
+  tags: [privilege-escalation]
+  match: {event_type: privilege_use, outcome: failure}
+  aggregate: {group_by: user, threshold: 3, window: 120}
+
+- id: LNX-007
+  title: "Download-and-execute on {host}"
+  description: "Tool transfer piped straight into a shell: {command_line}"
+  severity: high
+  mitre: [T1105, T1059.004]
+  tags: [execution]
+  group_by: host
+  match:
+    command_line|re: ["(curl|wget)\\s+.*\\|\\s*(ba)?sh", "(curl|wget)\\s+.*-O\\s*/tmp/.*&&\\s*chmod\\s+\\+x"]
+
+- id: LNX-008
+  title: "Persistence via cron/systemd/ssh keys on {host}"
+  description: "Command modifies a persistence location: {command_line}"
+  severity: high
+  mitre: [T1053.003, T1543.002, T1098.004]
+  tags: [persistence]
+  group_by: host
+  match:
+    command_line|re: ["crontab\\s+-", "/etc/cron", "/etc/systemd/system/.*\\.service", "authorized_keys"]
+
+- id: LNX-009
+  title: "Log tampering on {host}"
+  description: "Attempt to wipe logs or shell history: {command_line}"
+  severity: high
+  mitre: [T1070.002, T1070.003]
+  tags: [defense-evasion]
+  group_by: host
+  match:
+    command_line|re: ["(>|truncate|shred|rm\\s+-\\w*f?).*(/var/log/|\\.bash_history)", "history\\s+-c", "unset\\s+HISTFILE"]
+
+- id: LNX-010
+  title: "Local account created: {user}"
+  description: "A new local user was created on {host}. Validate against change management."
+  severity: medium
+  mitre: [T1136.001]
+  tags: [persistence]
+  group_by: user
+  match: {event_type: user_created, service|in: [useradd, adduser]}

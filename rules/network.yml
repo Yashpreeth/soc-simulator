@@ -1,0 +1,43 @@
+# Network / firewall detections
+- id: NET-001
+  title: "Port scan from {src_ip}"
+  description: "{src_ip} touched {observed} distinct ports in {window_s}s (horizontal recon)."
+  severity: medium
+  mitre: [T1046]
+  tags: [discovery, reconnaissance]
+  match: {event_type: network_connection}
+  aggregate: {group_by: src_ip, distinct: dst_port, threshold: 15, window: 30, cooldown: 300}
+
+- id: NET-002
+  title: "Host sweep from {src_ip}"
+  description: "{src_ip} contacted {observed} distinct hosts - network sweep / worm-like behaviour."
+  severity: medium
+  mitre: [T1018]
+  tags: [discovery]
+  match: {event_type: network_connection}
+  aggregate: {group_by: src_ip, distinct: dst_ip, threshold: 20, window: 60, cooldown: 300}
+
+- id: NET-003
+  title: "Connection to risky service port {dst_port} from {src_ip}"
+  description: "Inbound traffic to a remote-admin / legacy port that should never be internet-facing."
+  severity: low
+  mitre: [T1021]
+  tags: [lateral-movement]
+  group_by: [src_ip, dst_port]
+  cooldown: 600
+  match:
+    event_type: network_connection
+    dst_port|in: [23, 445, 3389, 5900, 6379, 9200, 27017, 2375]
+    not: {src_ip|cidr: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 127.0.0.0/8]}
+
+- id: NET-004
+  title: "Outbound connection to suspicious port {dst_port}"
+  description: "Internal host {src_ip} connecting out on a port commonly used by C2 / reverse shells."
+  severity: medium
+  mitre: [T1571]
+  tags: [command-and-control]
+  group_by: [src_ip, dst_ip]
+  match:
+    event_type: network_connection
+    dst_port|in: [4444, 4445, 1337, 31337, 6666, 6667, 8888, 9001]
+    src_ip|cidr: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]

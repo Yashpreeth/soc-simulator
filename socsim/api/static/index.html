@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SOC Simulator</title>
+<style>
+:root{
+  --bg:#0b0f14;--panel:#121820;--panel2:#18202b;--line:#232d3a;--text:#d7dee8;--muted:#8593a3;--accent:#4fb3ff;
+  --crit:#ff4d5e;--high:#ff8a3d;--med:#f2c94c;--low:#5aa9ff;--info:#8593a3;--ok:#3ecf8e;
+  font-family:ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:13px;color-scheme:dark
+}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text)}
+header{display:flex;align-items:center;gap:18px;padding:10px 20px;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:5}
+.logo{font-weight:800;letter-spacing:.08em;font-size:15px}.logo span{color:var(--accent)}
+nav{display:flex;gap:2px}nav button{background:none;border:0;color:var(--muted);padding:8px 12px;border-radius:6px;cursor:pointer;font:inherit}
+nav button.on,nav button:hover{background:var(--panel2);color:var(--text)}
+.right{margin-left:auto;display:flex;gap:10px;align-items:center;color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--crit);display:inline-block}.dot.live{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.badge{padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700;border:1px solid var(--line)}
+main{padding:18px 20px;max-width:1600px;margin:0 auto}
+.view{display:none}.view.on{display:block}
+.grid{display:grid;gap:14px}.kpis{grid-template-columns:repeat(6,1fr)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.card h3{margin:0 0 10px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
+.kpi .v{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums}.kpi .l{color:var(--muted);font-size:12px}
+.two{grid-template-columns:1.4fr 1fr}.three{grid-template-columns:repeat(3,1fr)}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+tr.click{cursor:pointer}tr.click:hover{background:var(--panel2)}
+.sev{display:inline-block;min-width:62px;text-align:center;padding:2px 6px;border-radius:4px;font-size:10px;font-weight:800;letter-spacing:.05em;color:#0b0f14}
+.s-critical{background:var(--crit)}.s-high{background:var(--high)}.s-medium{background:var(--med)}.s-low{background:var(--low)}.s-info{background:var(--info)}
+.st{font-size:11px;color:var(--muted)}
+.feed{max-height:420px;overflow:auto}.feed .row{display:flex;gap:10px;padding:7px 4px;border-bottom:1px solid var(--line);cursor:pointer;align-items:center}
+.feed .row:hover{background:var(--panel2)}.feed .row.fresh{animation:flash 1.5s}
+@keyframes flash{from{background:#2a3a1e}to{background:transparent}}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
+.muted{color:var(--muted)}
+input,select,textarea{background:var(--panel2);border:1px solid var(--line);color:var(--text);padding:7px 9px;border-radius:6px;font:inherit}
+button.b{background:var(--accent);color:#04121f;border:0;padding:7px 14px;border-radius:6px;font-weight:700;cursor:pointer}
+button.g{background:var(--panel2);color:var(--text);border:1px solid var(--line);padding:6px 11px;border-radius:6px;cursor:pointer}
+button.g:hover{border-color:var(--accent)}button.danger{border-color:var(--crit);color:var(--crit)}
+.mitre{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.tactic h4{margin:0 0 6px;font-size:10px;text-transform:uppercase;color:var(--muted);letter-spacing:.04em;min-height:26px}
+.tech{padding:5px 6px;border-radius:4px;margin-bottom:4px;font-size:11px;background:var(--panel2);border:1px solid var(--line)}
+.tech.h1{background:#3a2a12;border-color:#6b4a16}.tech.h2{background:#5a2a14;border-color:#a04a1e}.tech.h3{background:#6e1f27;border-color:#d03445}
+.drawer{position:fixed;top:0;right:0;width:min(720px,95vw);height:100vh;background:var(--panel);border-left:1px solid var(--line);transform:translateX(100%);transition:.2s;overflow:auto;z-index:10;padding:20px}
+.drawer.on{transform:none;box-shadow:-20px 0 40px #0008}
+.drawer h2{margin:6px 0 4px;font-size:18px}
+pre{background:#070a0e;border:1px solid var(--line);padding:10px;border-radius:6px;overflow:auto;white-space:pre-wrap;word-break:break-all;max-height:300px}
+.kv{display:grid;grid-template-columns:150px 1fr;gap:4px 12px}.kv div:nth-child(odd){color:var(--muted)}
+.bar{height:8px;background:var(--panel2);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--accent)}
+.sevbar{display:flex;height:12px;border-radius:6px;overflow:hidden;margin:8px 0}
+.scn{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.scn .card{display:flex;flex-direction:column;gap:8px}
+.toast{position:fixed;bottom:18px;right:18px;display:flex;flex-direction:column;gap:8px;z-index:20}
+.toast div{background:var(--panel2);border:1px solid var(--line);border-left:4px solid var(--crit);padding:10px 14px;border-radius:6px;max-width:420px;animation:flash 1s}
+.tag{display:inline-block;padding:1px 6px;border-radius:4px;background:var(--panel2);border:1px solid var(--line);font-size:11px;margin:1px}
+@media (max-width:1100px){.kpis{grid-template-columns:repeat(3,1fr)}.two,.three,.scn{grid-template-columns:1fr}.mitre{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">SOC<span>//</span>SIM</div>
+  <nav id="nav">
+    <button data-v="overview" class="on">Overview</button><button data-v="alerts">Alerts</button><button data-v="cases">Cases</button>
+    <button data-v="hunt">Hunt</button><button data-v="vapt">VAPT</button><button data-v="sim">Attack Sim</button><button data-v="rules">Detections</button>
+  </nav>
+  <div class="right"><span id="mode" class="badge"></span><span id="eps" class="mono"></span><span class="dot" id="live"></span><span id="livetxt">offline</span></div>
+</header>
+<main>
+<!-- OVERVIEW -->
+<section class="view on" id="v-overview">
+  <div class="grid kpis" id="kpis"></div>
+  <div class="grid two" style="margin-top:14px">
+    <div class="card"><h3>Live alert feed</h3><div class="feed" id="feed"></div></div>
+    <div class="grid" style="gap:14px">
+      <div class="card"><h3>Alert severity</h3><div class="sevbar" id="sevbar"></div><div id="sevlegend" class="st"></div></div>
+      <div class="card"><h3>Top attacker IPs</h3><table id="topip"></table></div>
+      <div class="card"><h3>Most-hit hosts</h3><table id="tophost"></table></div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:14px"><h3>MITRE ATT&amp;CK coverage (observed)</h3><div class="mitre" id="mitre"></div></div>
+</section>
+
+<!-- ALERTS -->
+<section class="view" id="v-alerts">
+  <div class="card">
+    <div style="display:flex;gap:8px;margin-bottom:10px">
+      <select id="fstatus"><option value="">All statuses</option><option>new</option><option>investigating</option><option>contained</option><option>closed</option><option>false_positive</option></select>
+      <select id="fsev"><option value="">All severities</option><option>critical</option><option>high</option><option>medium</option><option>low</option></select>
+      <button class="g" onclick="loadAlerts()">Refresh</button>
+    </div>
+    <table><thead><tr><th>Time</th><th>Severity</th><th>Alert</th><th>Rule</th><th>Entity</th><th>Count</th><th>MITRE</th><th>Status</th></tr></thead><tbody id="alerts"></tbody></table>
+  </div>
+</section>
+
+<!-- CASES -->
+<section class="view" id="v-cases">
+  <div class="card"><h3>Incident cases</h3>
+    <table><thead><tr><th>Case</th><th>Opened</th><th>Priority</th><th>Title</th><th>Entity</th><th>Alerts</th><th>Assignee</th><th>SLA</th><th>Status</th><th></th></tr></thead><tbody id="cases"></tbody></table>
+  </div>
+</section>
+
+<!-- HUNT -->
+<section class="view" id="v-hunt">
+  <div class="card">
+    <div style="display:flex;gap:8px;margin-bottom:10px"><input id="q" placeholder="Search raw logs (e.g. 198.51.100, powershell, /etc/passwd)" style="flex:1"><button class="b" onclick="loadEvents()">Search</button>
+    <label class="st"><input type="checkbox" id="tail" checked> live tail</label></div>
+    <table><thead><tr><th>Time</th><th>Source</th><th>Type</th><th>src_ip</th><th>user / host</th><th>Raw</th></tr></thead><tbody id="events"></tbody></table>
+  </div>
+</section>
+
+<!-- VAPT -->
+<section class="view" id="v-vapt">
+  <div class="card">
+    <h3>New assessment</h3>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <input id="target" placeholder="Target: 127.0.0.1  |  http://127.0.0.1:5001/  |  172.28.0.0/24" style="flex:1;min-width:320px">
+      <select id="profile"><option value="quick">Quick (top 80 ports)</option><option value="full">Full (all 65535 ports)</option><option value="web">Web app only (URL)</option></select>
+      <input id="ports" placeholder="custom ports e.g. 1-1024,8080" style="width:200px">
+      <label class="st"><input type="checkbox" id="active" checked> active web probes</label>
+      <button class="b" onclick="startScan()">Launch scan</button>
+    </div>
+    <div class="st" style="margin-top:8px">Allowed scope: <span id="scope" class="mono"></span>. Out-of-scope targets are refused. Scan only systems you are authorised to test.</div>
+    <div id="scanerr" style="color:var(--crit);margin-top:6px"></div>
+  </div>
+  <div class="grid two" style="margin-top:14px">
+    <div class="card"><h3>Scans</h3><table><thead><tr><th>Scan</th><th>Target</th><th>Status</th><th>Progress</th><th>Risk</th><th>Report</th></tr></thead><tbody id="scans"></tbody></table></div>
+    <div class="card"><h3>Scan log</h3><pre id="scanlog" class="mono" style="max-height:340px">Select a scan…</pre></div>
+  </div>
+  <div class="card" style="margin-top:14px"><h3>Findings <span id="fscan" class="muted"></span></h3>
+    <table><thead><tr><th>Severity</th><th>CVSS</th><th>Finding</th><th>Location</th><th>Category</th><th>CVE</th></tr></thead><tbody id="findings"></tbody></table>
+  </div>
+</section>
+
+<!-- SIM -->
+<section class="view" id="v-sim">
+  <div class="card" style="margin-bottom:14px"><h3>Adversary emulation</h3>
+    <p class="muted" style="margin:0">Each scenario emits the same telemetry real systems produce (sshd syslog, Apache logs, iptables, Windows Security/Sysmon JSON) into the live pipeline. Launch one, then work it like a real incident: triage in <b>Alerts</b>, pivot in <b>Hunt</b>, close out in <b>Cases</b>.</p>
+    <div style="margin-top:10px">Speed: <select id="delay"><option value="0.15">Slow (watch it unfold)</option><option value="0.05" selected>Normal</option><option value="0">Instant</option></select>
+    <button class="g danger" style="margin-left:10px" onclick="if(confirm('Wipe all events, alerts, cases, scans?'))api('/api/reset',{method:'POST'}).then(refreshAll)">Reset lab data</button></div>
+  </div>
+  <div class="scn" id="scenarios"></div>
+</section>
+
+<!-- RULES -->
+<section class="view" id="v-rules">
+  <div class="card"><h3>Detection rules <button class="g" style="float:right" onclick="api('/api/reload',{method:'POST'}).then(r=>{toast('Reloaded: '+JSON.stringify(r),'ok');loadRules()})">Hot-reload rules / playbooks / IOCs</button></h3>
+    <table><thead><tr><th>ID</th><th>Severity</th><th>Title</th><th>Type</th><th>MITRE</th><th>Hits</th><th>Enabled</th></tr></thead><tbody id="rules"></tbody></table>
+  </div>
+</section>
+</main>
+
+<div class="drawer" id="drawer"></div>
+<div class="toast" id="toasts"></div>
+
+<script>
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const t=ts=>new Date(ts*1000).toLocaleTimeString();
+const dt=ts=>new Date(ts*1000).toLocaleString();
+const sev=s=>`<span class="sev s-${esc(s)}">${esc(s).toUpperCase()}</span>`;
+const repUrl=window.SOCSIM_REPORT_URL||((id,f)=>`/api/scans/${encodeURIComponent(id)}/report?fmt=${f}`);
+const api=(u,o={})=>fetch(u,{headers:{'Content-Type':'application/json'},...o}).then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.detail||r.statusText);return j});
+const entity=f=>esc(f.src_ip||f.host||f.user||f.ioc_value||'-');
+let current='overview', selScan=null, epsN=0;
+
+// ---------- MITRE tactic layout for techniques used by the rule packs
+const TACTICS={"Reconnaissance":["T1595","T1595.002","T1595.003"],"Initial Access":["T1190","T1189","T1078","T1078.003"],
+ "Execution":["T1059","T1059.001","T1059.004","T1059.007","T1569.002","T1047"],
+ "Persistence":["T1136.001","T1098","T1098.004","T1053.003","T1053.005","T1543.002","T1543.003","T1505.003"],
+ "Privilege Esc. / Defense Evasion":["T1548.003","T1027","T1218","T1070.001","T1070.002","T1070.003"],
+ "Credential Access / Discovery":["T1110","T1110.001","T1110.003","T1003","T1003.001","T1003.008","T1552.001","T1046","T1018","T1087","T1082","T1016","T1083"],
+ "Lateral Mvmt / C2":["T1021","T1021.002","T1071","T1571","T1105"]};
+
+document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
+function show(v){current=v;document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
+  ({overview:loadOverview,alerts:loadAlerts,cases:loadCases,hunt:loadEvents,vapt:loadScans,sim:loadScenarios,rules:loadRules})[v]();}
+
+function toast(msg,kind='crit'){const d=document.createElement('div');d.style.borderLeftColor=`var(--${kind==='ok'?'ok':kind})`;d.innerHTML=msg;$('#toasts').prepend(d);setTimeout(()=>d.remove(),6000)}
+
+// ---------- overview
+async function loadOverview(){
+  const [s,al,m,top]=await Promise.all([api('/api/stats'),api('/api/alerts?limit=60'),api('/api/mitre'),api('/api/top')]);
+  const bs=s.alerts_by_severity;
+  $('#mode').textContent=s.dry_run?'SOAR: DRY-RUN':'SOAR: ENFORCING';$('#mode').style.color=s.dry_run?'var(--med)':'var(--crit)';
+  const k=[["Events (24h)",s.events_24h],["Open alerts",s.alerts_open],["Critical",bs.critical||0,'var(--crit)'],["Open cases",s.cases_open],["VAPT findings",s.findings_total],["Blocked IPs",s.blocked_ips]];
+  $('#kpis').innerHTML=k.map(([l,v,c])=>`<div class="card kpi"><div class="v" style="color:${c||'inherit'}">${esc(v)}</div><div class="l">${l}</div></div>`).join('');
+  $('#feed').innerHTML=al.map(feedRow).join('')||'<div class="muted">No alerts yet. Launch a scenario in <b>Attack Sim</b>.</div>';
+  const tot=Object.values(bs).reduce((a,b)=>a+b,0)||1, order=['critical','high','medium','low','info'];
+  $('#sevbar').innerHTML=order.map(x=>`<i style="width:${(bs[x]||0)/tot*100}%;background:var(--${{critical:'crit',high:'high',medium:'med',low:'low',info:'info'}[x]})"></i>`).join('');
+  $('#sevlegend').innerHTML=order.map(x=>`${x}: <b>${bs[x]||0}</b>`).join(' &nbsp; ');
+  $('#topip').innerHTML=top.src_ip.map(([ip,n])=>`<tr><td class="mono">${esc(ip)}</td><td style="width:50%"><div class="bar"><i style="width:${n/top.src_ip[0][1]*100}%"></i></div></td><td>${n}</td></tr>`).join('')||'<tr><td class="muted">—</td></tr>';
+  $('#tophost').innerHTML=top.host.map(([h,n])=>`<tr><td class="mono">${esc(h)}</td><td>${n}</td></tr>`).join('')||'<tr><td class="muted">—</td></tr>';
+  $('#mitre').innerHTML=Object.entries(TACTICS).map(([tac,ts])=>`<div class="tactic"><h4>${tac}</h4>${ts.map(x=>{const n=m[x]||0;return `<div class="tech ${n>=5?'h3':n>=2?'h2':n?'h1':''}" title="${x}: ${n} alerts"><b>${x}</b> ${n?'· '+n:''}</div>`}).join('')}</div>`).join('');
+}
+const feedRow=a=>`<div class="row" onclick="openAlert('${esc(a.id)}')">${sev(a.severity)}<span class="st mono">${t(a.ts)}</span><span style="flex:1">${esc(a.title)}</span><span class="st">${esc(a.rule_id)}</span><span class="st">${esc(a.status)}</span></div>`;
+
+// ---------- alerts
+async function loadAlerts(){
+  const p=new URLSearchParams({limit:300});if($('#fstatus').value)p.set('status',$('#fstatus').value);if($('#fsev').value)p.set('severity',$('#fsev').value);
+  const al=await api('/api/alerts?'+p);
+  $('#alerts').innerHTML=al.map(a=>`<tr class="click" onclick="openAlert('${esc(a.id)}')"><td class="mono">${t(a.ts)}</td><td>${sev(a.severity)}</td><td>${esc(a.title)}</td><td class="mono">${esc(a.rule_id)}</td><td class="mono">${entity(a.fields)}</td><td>${esc(a.fields.count)}</td><td>${a.mitre.map(m=>`<span class="tag">${esc(m)}</span>`).join('')}</td><td>${esc(a.status)}</td></tr>`).join('');
+}
+$('#fstatus').onchange=loadAlerts;$('#fsev').onchange=loadAlerts;
+
+async function openAlert(id){
+  const a=await api('/api/alerts/'+id);
+  const fields=Object.entries(a.fields).map(([k,v])=>`<div>${esc(k)}</div><div class="mono">${esc(/_seen$/.test(k)?dt(v):typeof v==='object'?JSON.stringify(v):v)}</div>`).join('');
+  const enr=a.enrichment.src_ip;
+  $('#drawer').innerHTML=`<button class="g" style="float:right" onclick="$('#drawer').classList.remove('on')">Close ✕</button>
+  ${sev(a.severity)} <span class="st mono">${esc(a.rule_id)} · ${dt(a.ts)}</span><h2>${esc(a.title)}</h2><p class="muted">${esc(a.description)}</p>
+  <div>${a.mitre.map(m=>`<a class="tag" target="_blank" href="https://attack.mitre.org/techniques/${esc(m.replace('.','/'))}/">${esc(m)} ↗</a>`).join('')}</div>
+  <h3 style="margin-top:16px">Triage</h3>
+  <div style="display:flex;gap:6px;flex-wrap:wrap">${['investigating','contained','closed','false_positive'].map(s=>`<button class="g" onclick="setStatus('${esc(a.id)}','${s}')">${s.replace('_',' ')}</button>`).join('')}
+  <span class="st" style="align-self:center">current: <b>${esc(a.status)}</b></span></div>
+  <div style="display:flex;gap:6px;margin-top:8px"><input id="note" placeholder="Analyst note (findings, verdict, next steps)" style="flex:1"><button class="b" onclick="addNote('${esc(a.id)}')">Add note</button></div>
+  ${(a.notes||[]).map(n=>`<div class="st" style="margin-top:4px">📝 ${dt(n.ts)} — ${esc(n.text)}</div>`).join('')}
+  <h3 style="margin-top:16px">Alert fields</h3><div class="kv">${fields}</div>
+  ${enr?`<h3 style="margin-top:16px">Threat intel: ${esc(enr.ip)}</h3><div class="kv"><div>verdict</div><div><b>${esc(enr.verdict)}</b> (score ${esc(enr.reputation_score)})</div><div>internal</div><div>${esc(enr.private)}</div><div>IOC</div><div>${enr.ioc?esc(enr.ioc.description)+' ('+esc(enr.ioc.confidence)+'%)':'none'}</div>${enr.abuseipdb?`<div>AbuseIPDB</div><div class="mono">${esc(JSON.stringify(enr.abuseipdb))}</div>`:''}</div>`:''}
+  ${a.enrichment.related_alerts?.length?`<h3 style="margin-top:16px">Related alerts (${a.enrichment.related_alerts.length})</h3>${a.enrichment.related_alerts.map(r=>`<div class="feed"><div class="row" onclick="openAlert('${esc(r.id)}')">${sev(r.severity)} ${esc(r.title)}</div></div>`).join('')}`:''}
+  <h3 style="margin-top:16px">SOAR actions</h3><table>${a.actions.map(x=>`<tr><td class="mono st">${t(x.ts)}</td><td class="mono">${esc(x.playbook)}</td><td><b>${esc(x.action)}</b></td><td><span class="tag" style="color:${x.status==='ok'?'var(--ok)':x.status==='dry_run'?'var(--med)':x.status==='error'?'var(--crit)':'var(--muted)'}">${esc(x.status)}</span></td><td class="st">${esc(x.detail)}</td></tr>`).join('')||'<tr><td class="muted">none</td></tr>'}</table>
+  <h3 style="margin-top:16px">Raw evidence (${a.events.length} events)</h3><pre class="mono">${a.events.map(e=>esc(e.raw)).join('\n')}</pre>`;
+  $('#drawer').classList.add('on');
+}
+async function setStatus(id,s){await api('/api/alerts/'+id,{method:'PATCH',body:JSON.stringify({status:s})});openAlert(id)}
+async function addNote(id){const n=$('#note').value.trim();if(!n)return;await api('/api/alerts/'+id,{method:'PATCH',body:JSON.stringify({note:n})});openAlert(id)}
+
+// ---------- cases
+async function loadCases(){
+  const cs=await api('/api/cases');
+  $('#cases').innerHTML=cs.map(c=>{const due=c.ts+c.sla_minutes*60, late=c.status!=='closed'&&Date.now()/1000>due;
+    return `<tr><td class="mono"><b>${esc(c.id)}</b></td><td class="mono">${dt(c.ts)}</td><td><span class="tag">${esc(c.priority)}</span> ${sev(c.severity)}</td><td>${esc(c.title)}<div class="st">${(c.timeline||[]).slice(-3).map(x=>esc(x.text)).join(' · ')}</div></td><td class="mono">${esc((c.entity||[]).join('='))}</td><td>${c.alert_ids.length}</td><td>${esc(c.assignee)}</td><td style="color:${late?'var(--crit)':'inherit'}">${c.sla_minutes}m${late?' BREACHED':''}</td><td>${esc(c.status)}</td>
+    <td><select onchange="api('/api/cases/${esc(c.id)}',{method:'PATCH',body:JSON.stringify({status:this.value})}).then(loadCases)"><option>set…</option><option>investigating</option><option>contained</option><option>eradicated</option><option>closed</option></select></td></tr>`}).join('')||'<tr><td class="muted" colspan=10>No cases. SOAR playbooks open cases automatically for high/critical incidents.</td></tr>';
+}
+
+// ---------- hunt
+async function loadEvents(){
+  const q=$('#q').value.trim();const ev=await api('/api/events?limit=300'+(q?'&q='+encodeURIComponent(q):''));
+  $('#events').innerHTML=ev.map(evRow).join('');
+}
+const evRow=e=>`<tr><td class="mono">${t(e.ts)}</td><td class="st">${esc(e.source)}</td><td>${esc(e.fields.event_type)}${e.fields.ioc_match?' <span class="sev s-critical">IOC</span>':''}</td><td class="mono">${esc(e.fields.src_ip)}</td><td class="mono">${esc(e.fields.user||e.fields.host)}</td><td class="mono" style="max-width:700px;word-break:break-all">${esc(e.raw)}</td></tr>`;
+$('#q').addEventListener('keydown',e=>e.key==='Enter'&&loadEvents());
+
+// ---------- VAPT
+async function startScan(){
+  $('#scanerr').textContent='';
+  try{const r=await api('/api/scans',{method:'POST',body:JSON.stringify({target:$('#target').value.trim(),profile:$('#profile').value,ports:$('#ports').value.trim()||null,active:$('#active').checked})});
+    selScan=r.id;loadScans();toast('Scan '+esc(r.id)+' started','ok')}catch(e){$('#scanerr').textContent=e.message}
+}
+async function loadScans(){
+  const h=await api('/api/health');$('#scope').textContent=h.scope.join(', ');
+  const sc=await api('/api/scans');
+  $('#scans').innerHTML=sc.map(s=>`<tr class="click" onclick="selScan='${esc(s.id)}';loadScan()"><td class="mono">${esc(s.id)}</td><td class="mono">${esc(s.target)}</td><td>${esc(s.status)}</td><td style="width:120px"><div class="bar"><i style="width:${(s.progress||0)*100}%"></i></div></td><td>${s.summary?.rating?esc(s.summary.rating)+' ('+esc(s.summary.score)+')':'…'}</td><td>${s.status==='completed'?`<a style="color:var(--accent)" target="_blank" href="${repUrl(s.id,'html')}">HTML</a> · <a style="color:var(--accent)" target="_blank" href="${repUrl(s.id,'md')}">MD</a> · <a style="color:var(--accent)" target="_blank" href="${repUrl(s.id,'json')}">JSON</a>`:''}</td></tr>`).join('')||'<tr><td class="muted" colspan=6>No scans yet</td></tr>';
+  if(!selScan&&sc[0])selScan=sc[0].id;if(selScan)loadScan();
+}
+async function loadScan(){
+  const s=await api('/api/scans/'+selScan);$('#scanlog').textContent=s.log.join('\n');$('#scanlog').scrollTop=1e9;$('#fscan').textContent='— '+s.id;
+  $('#findings').innerHTML=s.findings.sort((a,b)=>({critical:4,high:3,medium:2,low:1,info:0}[b.severity]-{critical:4,high:3,medium:2,low:1,info:0}[a.severity])).map(f=>`<tr class="click" onclick='showFinding(${esc(JSON.stringify(f))})'><td>${sev(f.severity)}</td><td>${esc(f.cvss??'-')}</td><td>${esc(f.title)}</td><td class="mono">${esc(f.target)}${f.port&&!f.target.includes('://')?':'+f.port:''}</td><td>${esc(f.category)}</td><td class="mono">${esc((f.cve||[]).join(', '))}</td></tr>`).join('')||'<tr><td class="muted" colspan=6>No findings yet</td></tr>';
+}
+function showFinding(f){
+  $('#drawer').innerHTML=`<button class="g" style="float:right" onclick="$('#drawer').classList.remove('on')">Close ✕</button>${sev(f.severity)} <span class="st">CVSS ${esc(f.cvss??'n/a')} ${esc((f.cve||[]).join(' '))}</span><h2>${esc(f.title)}</h2>
+  <div class="kv"><div>Location</div><div class="mono">${esc(f.target)}${f.port&&!f.target.includes('://')?':'+f.port:''}</div><div>Service</div><div>${esc(f.service)}</div><div>Category</div><div>${esc(f.category)}</div></div>
+  <h3>Description</h3><p>${esc(f.description)}</p><h3>Evidence</h3><pre class="mono">${esc(f.evidence)}</pre><h3>Remediation</h3><p>${esc(f.remediation)}</p>`;
+  $('#drawer').classList.add('on');
+}
+
+// ---------- simulator
+async function loadScenarios(){
+  const sc=await api('/api/scenarios');
+  $('#scenarios').innerHTML=sc.map(s=>`<div class="card"><b>${esc(s.name)}</b><span class="st mono">${esc(s.id)} · ${esc(s.mitre)}</span><button class="b" onclick="sim('${esc(s.id)}')">Launch</button></div>`).join('');
+}
+async function sim(id){await api('/api/simulate',{method:'POST',body:JSON.stringify({scenario:id,delay:parseFloat($('#delay').value)})});toast('Scenario <b>'+esc(id)+'</b> running — watch Overview','ok')}
+
+// ---------- rules
+async function loadRules(){
+  const rs=await api('/api/rules');
+  $('#rules').innerHTML=rs.map(r=>`<tr><td class="mono">${esc(r.id)}</td><td>${sev(r.severity)}</td><td>${esc(r.title)}<div class="st">${esc(r.description)}</div></td><td>${esc(r.type)}</td><td>${r.mitre.map(m=>`<span class="tag">${esc(m)}</span>`).join('')}</td><td>${r.hits}</td><td><button class="g" onclick="api('/api/rules/${esc(r.id)}/toggle',{method:'POST'}).then(loadRules)">${r.enabled?'✅ on':'⛔ off'}</button></td></tr>`).join('');
+}
+
+// ---------- real-time
+let pending=false;
+function schedule(){if(pending)return;pending=true;setTimeout(()=>{pending=false;
+  if(current==='overview')loadOverview();else if(current==='alerts')loadAlerts();else if(current==='cases')loadCases();else if(current==='vapt'&&selScan)loadScans()},700)}
+function connect(){
+  const es=new EventSource('/api/stream');
+  es.onopen=()=>{$('#live').classList.add('live');$('#livetxt').textContent='live'};
+  es.onerror=()=>{$('#live').classList.remove('live');$('#livetxt').textContent='reconnecting'};
+  es.onmessage=m=>{const {topic,data}=JSON.parse(m.data);
+    if(topic==='event'){epsN++;if(current==='hunt'&&$('#tail').checked&&!$('#q').value){$('#events').insertAdjacentHTML('afterbegin',evRow(data));const rows=$('#events').rows;if(rows.length>300)rows[rows.length-1].remove()}return}
+    if(topic==='alert'&&data._new){if(['critical','high'].includes(data.severity))toast(`${sev(data.severity)} ${esc(data.title)}`,data.severity==='critical'?'crit':'high')}
+    if(topic==='scan'&&current==='vapt'){schedule();return}
+    schedule();};
+}
+setInterval(()=>{$('#eps').textContent=epsN+' eps';epsN=0},1000);
+function refreshAll(){show(current)}
+connect();loadOverview();
+</script>
+</body>
+</html>

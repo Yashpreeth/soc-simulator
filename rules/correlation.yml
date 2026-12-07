@@ -1,0 +1,48 @@
+# Multi-stage correlation rules: chains of alerts and/or events joined on a key
+- id: COR-001
+  title: "Successful brute force - account compromise from {src_ip}"
+  description: "Brute force from {src_ip} followed by a SUCCESSFUL login as {user}. Treat as confirmed compromise."
+  severity: critical
+  mitre: [T1110, T1078]
+  tags: [incident]
+  join: src_ip
+  window: 900
+  sequence:
+    - rule: [LNX-001, LNX-002, WIN-001, WEB-007]
+    - match: {event_type: auth_success}
+
+- id: COR-002
+  title: "Recon followed by exploitation from {src_ip}"
+  description: "Same source performed scanning and then sent exploit payloads - targeted attack in progress."
+  severity: critical
+  mitre: [T1595, T1190]
+  tags: [incident]
+  join: src_ip
+  window: 1800
+  sequence:
+    - rule: [NET-001, WEB-005, WEB-006]
+    - rule: [WEB-001, WEB-003, WEB-004, WEB-010]
+
+- id: COR-003
+  title: "Credential theft then persistence on {host}"
+  description: "Credential dumping followed by privileged account manipulation on {host} - attacker establishing foothold."
+  severity: critical
+  mitre: [T1003, T1098]
+  tags: [incident]
+  join: host
+  window: 3600
+  sequence:
+    - rule: WIN-003
+    - rule: [WIN-004, WIN-006, WIN-007]
+
+- id: COR-004
+  title: "Threat-intel hit followed by successful login from {src_ip}"
+  description: "Known-bad IP {src_ip} authenticated successfully."
+  severity: critical
+  mitre: [T1078]
+  tags: [incident, threat-intel]
+  join: src_ip
+  window: 3600
+  sequence:
+    - rule: TI-001
+    - match: {event_type: auth_success}

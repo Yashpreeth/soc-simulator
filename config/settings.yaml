@@ -1,0 +1,47 @@
+# SOC Simulator configuration
+server:
+  host: 127.0.0.1        # use 0.0.0.0 only behind a firewall / in Docker
+  port: 8000
+
+database: data/socsim.db
+rules_dir: rules
+playbooks_dir: playbooks
+
+intel:
+  ioc_file: intel/iocs.txt
+  abuseipdb_api_key: ""  # or env ABUSEIPDB_API_KEY - enables live IP reputation
+
+ingest:
+  # Real log sources to follow in real time (tail -F semantics, rotation-safe).
+  # parser: auth | web | json | firewall | auto
+  files:
+    - {path: logs/auth.log, parser: auth}
+    - {path: logs/access.log, parser: web}
+    - {path: logs/windows.jsonl, parser: json}
+    - {path: logs/lab_access.log, parser: web}
+    # Examples for a real Linux box (run as a user that can read them):
+    # - {path: /var/log/auth.log, parser: auth}
+    # - {path: /var/log/nginx/access.log, parser: web}
+    # - {path: /var/log/ufw.log, parser: firewall}
+  enable_syslog: true
+  syslog_udp_port: 5514   # point rsyslog / firewalls here: *.* @127.0.0.1:5514
+
+soar:
+  enabled: true
+  dry_run: true           # true = log what WOULD be done. Set false only after tuning.
+  webhook_url: ""         # Slack/Teams/Discord incoming webhook (or env SOCSIM_WEBHOOK)
+  blocklist_file: data/blocklist.txt
+  never_block: []         # IPs that must never be blocked (your VPN egress, monitoring, ...)
+
+vapt:
+  # RULES OF ENGAGEMENT: only targets inside these ranges/hostnames can be scanned.
+  # Add ONLY systems you own or have WRITTEN permission to test.
+  scope:
+    - 127.0.0.1/32
+    - 172.28.0.0/16        # docker lab network (docker-compose.yml)
+    - localhost
+  max_threads: 100
+  connect_timeout: 1.0
+  http_timeout: 5.0
+  max_pages: 40            # crawler page budget per web app
+  proxy: ""                # e.g. http://127.0.0.1:8080 to send web tests through Burp/ZAP

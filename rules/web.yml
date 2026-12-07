@@ -1,0 +1,112 @@
+# Web application attack detections (access logs). url_decoded is double-URL-decoded.
+- id: WEB-001
+  title: "SQL injection attempt from {src_ip}"
+  description: "SQLi payload in request: {url}"
+  severity: high
+  mitre: [T1190]
+  tags: [initial-access, owasp-a03]
+  match:
+    event_type: http_request
+    url_decoded|re:
+      - "(?i)union(\\s|/\\*.*\\*/)+(all\\s+)?select"
+      - "(?i)'\\s*(or|and)\\s*'?\\d+'?\\s*=\\s*'?\\d+"
+      - "(?i)(sleep|benchmark|pg_sleep)\\s*\\("
+      - "(?i)waitfor\\s+delay"
+      - "(?i)information_schema|sys\\.tables|sqlite_master"
+      - "(?i)(;|')\\s*(drop|insert|update|delete)\\s+"
+      - "(?i)extractvalue\\(|updatexml\\("
+
+- id: WEB-002
+  title: "Cross-site scripting attempt from {src_ip}"
+  description: "XSS payload in request: {url}"
+  severity: medium
+  mitre: [T1189, T1059.007]
+  tags: [owasp-a03]
+  match:
+    event_type: http_request
+    url_decoded|re: ["(?i)<script", "(?i)javascript:", "(?i)on(error|load|mouseover|focus)\\s*=", "(?i)<svg[^>]*on\\w+=", "(?i)document\\.cookie"]
+
+- id: WEB-003
+  title: "Path traversal / LFI attempt from {src_ip}"
+  description: "Directory traversal or local file inclusion: {url}"
+  severity: high
+  mitre: [T1190, T1083]
+  tags: [owasp-a01]
+  match:
+    event_type: http_request
+    url_decoded|re: ["\\.\\./\\.\\./", "(?i)/etc/passwd", "(?i)c:\\\\windows\\\\win.ini", "(?i)php://(filter|input)", "(?i)file://", "(?i)/proc/self/environ"]
+
+- id: WEB-004
+  title: "Command injection attempt from {src_ip}"
+  description: "OS command injection payload: {url}"
+  severity: critical
+  mitre: [T1190, T1059]
+  tags: [owasp-a03]
+  match:
+    event_type: http_request
+    url_decoded|re: ["(;|\\||&&|`|\\$\\()\\s*(id|whoami|uname|cat\\s+/etc|wget|curl|nc|bash|sh|echo|sleep|ping\\s+-c|nslookup)\\b"]
+
+- id: WEB-005
+  title: "Offensive tool user-agent from {src_ip}"
+  description: "Known scanner/exploitation tool identified by User-Agent: {user_agent}"
+  severity: medium
+  mitre: [T1595.002]
+  tags: [reconnaissance]
+  match:
+    event_type: http_request
+    user_agent|re: ["(?i)sqlmap", "(?i)nikto", "(?i)nmap", "(?i)gobuster", "(?i)dirbuster", "(?i)wfuzz", "(?i)ffuf", "(?i)nuclei", "(?i)masscan", "(?i)zgrab", "(?i)hydra", "(?i)wpscan", "(?i)acunetix", "(?i)burp"]
+  cooldown: 600
+
+- id: WEB-006
+  title: "Directory/content brute force from {src_ip}"
+  description: "{observed} HTTP 404s from {src_ip} in {window_s}s - forced browsing / content discovery."
+  severity: medium
+  mitre: [T1595.003]
+  tags: [reconnaissance]
+  match: {event_type: http_request, status: 404}
+  aggregate: {group_by: src_ip, threshold: 20, window: 60, cooldown: 300}
+
+- id: WEB-007
+  title: "Web login brute force from {src_ip}"
+  description: "{observed} failed POSTs to an auth endpoint from {src_ip}."
+  severity: high
+  mitre: [T1110.001]
+  tags: [credential-access]
+  match:
+    event_type: http_request
+    http_method: POST
+    url|re: "(?i)(login|signin|auth|wp-login|session)"
+    status|in: [401, 403, 200]
+  aggregate: {group_by: src_ip, threshold: 10, window: 60, cooldown: 300}
+
+- id: WEB-008
+  title: "Sensitive file probe from {src_ip}"
+  description: "Request for secrets / source / admin artefact: {url}"
+  severity: medium
+  mitre: [T1595.003, T1552.001]
+  tags: [reconnaissance]
+  match:
+    event_type: http_request
+    url|re: ["(?i)/\\.git/", "(?i)/\\.env", "(?i)/\\.aws/", "(?i)wp-config\\.php", "(?i)\\.(bak|old|sql|swp)$", "(?i)/phpinfo\\.php", "(?i)/server-status", "(?i)/actuator/(env|heapdump)"]
+
+- id: WEB-009
+  title: "Possible web shell access from {src_ip}"
+  description: "Request to a script with a command parameter that returned 200: {url}"
+  severity: critical
+  mitre: [T1505.003]
+  tags: [persistence]
+  match:
+    event_type: http_request
+    status: 200
+    url|re: ["(?i)\\.(php|jsp|aspx?)\\?(cmd|exec|command|c)="]
+
+- id: WEB-010
+  title: "Log4Shell / JNDI injection attempt from {src_ip}"
+  description: "JNDI lookup string in request: {url}"
+  severity: critical
+  mitre: [T1190]
+  tags: [cve-2021-44228]
+  match:
+    any:
+      - {url_decoded|re: "(?i)\\$\\{jndi:"}
+      - {user_agent|re: "(?i)\\$\\{jndi:"}
